@@ -1,0 +1,366 @@
+<title>PKR exchange rates</title>
+<meta name="claude:search" content="Interactive dashboard charting the Pakistani rupee against the euro, British pound and US dollar through 2025. Pick currencies and a date range, then read daily rate lines, monthly percentage change bars, summary cards and a monthly table. Looks like a Power BI style report with slicers and KPI cards.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: slicer row on top, KPI cards, one wide line chart, then bars and table side by side. Neutral greys, three series hues. */
+:root{
+  --page:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666;
+  --grid:#e7e7e7; --axis:#c2c2c2; --border:rgba(11,11,11,.10); --hover:rgba(11,11,11,.05);
+  --c-EUR:#257de0; --c-GBP:#f47230; --c-USD:#00b894;
+  --font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10); --hover:rgba(255,255,255,.07);
+    --c-EUR:#338ced; --c-GBP:#e76624; --c-USD:#00a888; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c;
+  --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10); --hover:rgba(255,255,255,.07);
+  --c-EUR:#338ced; --c-GBP:#e76624; --c-USD:#00a888; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--page);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;
+  padding-block:28px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:clamp(24px,4.2vw,32px);line-height:1.15;font-weight:650;letter-spacing:-.015em;margin:0;text-wrap:balance}
+h2{font-size:15px;font-weight:600;margin:0}
+.lede{color:var(--ink2);margin:6px 0 0;max-width:62ch}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.glabel{color:var(--ink2);font-size:12px;font-weight:500;letter-spacing:.04em;text-transform:uppercase}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-weight:600}
+.chip .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.chip[aria-pressed="false"]{color:var(--ink2);font-weight:500}
+.chip[aria-pressed="false"] .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--axis)}
+.chip[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface))}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:2px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 11px;border-radius:6px;color:var(--ink2);font-weight:500}
+.seg button:hover{background:var(--hover)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:600}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.insight{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);max-width:none}
+.insight b{font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.kpi{display:flex;flex-direction:column;gap:6px}
+.kpi-top{display:flex;align-items:center;gap:8px}
+.kpi-top .sw{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.kpi-top .code{font-weight:650}
+.kpi-top .name{color:var(--ink2)}
+.kpi-val{font-size:28px;font-weight:650;letter-spacing:-.01em;line-height:1.1}
+.kpi-sub{color:var(--ink2);font-size:12px}
+.kpi-delta{font-weight:600}
+.kpi-delta span{font-weight:400;color:var(--ink2)}
+.kpi-stats{display:flex;gap:16px;color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.kpi-stats b{color:var(--ink);font-weight:600}
+.spark{width:100%;height:38px;display:block;margin-top:2px}
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin-bottom:10px}
+.phead p{margin:0;color:var(--ink2);font-size:12px}
+.chart{position:relative;min-width:0}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--font);font-size:12px;fill:var(--ink2)}
+.chart .lab{fill:var(--ink);font-weight:600}
+.grid{stroke:var(--grid);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+[hidden]{display:none!important}
+#xh[hidden]{display:none!important}
+.hit{fill:transparent}
+.hit:hover{fill:var(--hover)}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);
+  box-shadow:0 4px 16px rgba(0,0,0,.14);border-radius:8px;padding:8px 10px;font-size:12px;white-space:nowrap}
+.tip .t{color:var(--ink2);margin-bottom:4px}
+.tip .r{display:flex;align-items:center;gap:8px;justify-content:space-between;font-variant-numeric:tabular-nums}
+.tip .r i{width:8px;height:8px;border-radius:50%;background:var(--c);display:inline-block;margin-right:6px}
+.tip .r b{font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:500;font-size:12px}
+th .sw{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+td .pc{color:var(--ink2);margin-left:8px}
+.empty{color:var(--ink2);padding:24px 0;text-align:center}
+.foot{color:var(--ink2);font-size:12px;margin:0}
+@media (forced-colors:active){
+  .ln-GBP{stroke-dasharray:7 4}.ln-USD{stroke-dasharray:2 4}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>The rupee against the euro, pound and dollar</h1>
+    <p class="lede">Pakistani rupees needed to buy one unit of each currency, daily through 2025. A higher rate means a weaker rupee.</p>
+  </header>
+
+  <div class="controls">
+    <div class="group"><span class="glabel">Currency</span><span class="group" id="chips"></span></div>
+    <div class="group"><span class="glabel">Period</span><span class="seg" id="ranges"></span></div>
+    <div class="group"><span class="glabel">View</span><span class="seg" id="modes"></span></div>
+  </div>
+
+  <p class="insight" id="insight"></p>
+
+  <section class="kpis" id="kpis" aria-label="Summary for each selected currency"></section>
+
+  <section class="panel">
+    <div class="phead"><h2 id="lineTitle"></h2><p id="lineSub"></p></div>
+    <div class="chart" id="line"><div class="plot"></div><div class="tip" hidden></div></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <div class="phead"><h2>Monthly change</h2><p>Percent change in the rate from the previous month</p></div>
+      <div class="chart" id="bars"><div class="plot"></div><div class="tip" hidden></div></div>
+    </section>
+    <section class="panel">
+      <div class="phead"><h2>Monthly rates</h2><p>Rupees per unit, with change from the previous month</p></div>
+      <div class="tscroll" id="tbl"></div>
+    </section>
+  </div>
+
+  <p class="foot">Data: daily rates 1 Jan to 1 Dec 2025 and monthly rates January to November 2025, from the exchange rate files you provided. Every figure on this page comes from those two files.</p>
+</div>
+
+<script>const DATA={"start":"2025-01-01","daily":{"EUR":[290.63,289.51,288.38,288.09,287.87,288.77,290.1,288.93,288.29,287.87,287.74,287.7,286.39,286.49,287.55,287.74,287.79,287.79,287.75,288.33,289.67,291.07,291.21,291.79,291.55,292.11,292.64,292.34,291.8,291.21,290.93,290.72,290.47,288.26,288.27,290.1,290.43,289.85,289.9,289.84,288.97,288.68,289.53,290.88,292.19,292.41,292.62,293.07,292.83,292.28,292.24,292.94,292.98,293.0,293.34,293.74,293.99,293.56,292.29,292.08,291.78,292.1,293.9,297.57,301.49,302.88,303.06,303.25,303.5,304.61,305.51,304.88,304.49,304.42,304.6,305.27,305.86,306.15,305.17,304.39,304.41,304.23,304.04,303.9,303.27,302.74,302.92,303.03,303.02,303.31,303.37,303.31,306.8,309.46,309.48,309.48,308.66,307.84,309.24,310.74,315.2,315.96,316.74,318.82,318.78,318.87,319.25,319.38,319.53,319.66,321.69,323.34,321.44,320.21,320.31,320.15,320.22,320.06,320.43,320.35,319.94,319.53,319.56,319.41,319.44,319.59,319.86,319.3,318.14,318.16,317.95,316.14,314.02,315.8,316.51,316.15,316.08,316.0,316.93,318.24,319.72,319.68,319.69,319.77,319.85,321.47,321.48,321.05,320.1,320.35,320.27,320.35,321.43,322.48,322.47,322.62,322.82,322.76,322.8,322.63,322.74,323.43,325.71,326.85,326.85,326.98,327.56,328.22,327.13,326.44,326.89,327.01,327.23,327.24,329.37,330.52,331.76,332.35,332.36,332.64,333.43,334.8,335.36,335.38,335.09,334.95,334.85,334.6,334.12,333.96,334.14,333.86,333.86,333.68,333.59,333.17,332.29,331.89,332.19,332.28,332.24,332.73,333.97,335.08,335.37,334.75,333.94,333.72,332.31,328.93,327.5,326.1,325.67,325.73,325.88,327.45,328.24,329.25,330.35,330.98,330.95,330.95,330.54,330.08,331.65,332.05,331.63,331.57,331.45,331.75,331.39,330.61,330.35,330.06,330.04,330.13,331.22,330.6,329.8,330.16,330.97,330.98,331.03,331.67,331.24,330.42,330.39,331.05,331.17,331.41,332.22,333.32,332.5,332.25,332.35,332.44,332.45,333.06,334.25,335.82,335.25,334.26,334.05,333.8,333.64,334.29,333.8,332.85,331.67,331.41,331.1,331.69,332.24,332.53,332.48,332.38,332.3,332.3,331.54,330.72,329.63,329.13,328.2,328.22,328.08,328.02,327.76,328.48,329.75,330.4,330.49,330.55,330.17,329.09,328.69,328.63,328.69,328.77,328.8,329.39,329.74,329.45,328.47,327.65,327.54,327.33,326.43,325.77,325.16,325.42,326.29,326.33,326.41,326.8,327.17,327.56,327.99,328.77,328.66,328.63,328.05,327.67,327.37,326.25,326.09,326.01,325.83,325.95,326.05,327.04,327.3,327.21,327.19,327.07,327.47],"GBP":[350.64,349.29,347.68,347.32,347.01,348.07,350.03,347.82,345.21,343.9,343.72,343.6,340.88,340.88,341.33,341.64,341.45,341.38,341.27,341.47,342.84,344.49,344.86,345.7,345.44,346.27,347.84,348.43,348.1,347.86,347.59,347.38,347.09,345.93,346.88,349.03,348.57,347.74,347.88,347.83,347.26,346.45,347.57,348.93,350.82,351.13,351.41,352.16,352.54,352.62,352.84,353.94,354.01,354.01,354.29,354.4,354.65,354.88,353.91,353.71,353.41,353.97,355.71,358.06,360.43,361.2,361.35,361.55,361.76,361.94,362.67,362.96,363.09,362.9,363.06,363.15,364.11,364.26,364.08,363.39,363.4,363.24,363.3,363.71,363.05,363.18,363.49,363.59,363.57,363.42,362.94,363.13,366.52,366.71,366.22,365.97,362.54,359.93,359.86,361.88,364.99,365.39,365.91,368.58,371.12,372.6,372.18,372.36,372.59,372.79,374.65,376.18,375.16,374.61,375.3,375.2,375.32,375.56,377.14,376.74,376.39,375.58,375.52,375.3,374.85,375.83,376.49,375.81,375.21,375.29,375.17,373.76,373.1,375.44,375.38,375.43,375.38,375.33,376.49,378.11,379.06,379.22,380.39,380.64,380.84,382.74,383.11,382.49,381.66,381.14,380.92,380.83,381.43,382.26,382.96,383.31,383.32,383.25,383.29,383.29,382.44,382.03,383.67,384.18,384.24,384.33,384.99,385.35,383.05,382.09,382.72,382.83,382.97,382.29,385.36,387.7,389.21,389.8,389.83,390.13,390.18,390.81,390.33,389.06,388.95,388.79,388.69,387.95,387.63,387.24,387.61,386.82,386.68,386.37,385.25,383.89,383.29,383.39,383.81,383.85,383.79,384.43,385.26,386.54,387.0,384.84,383.72,383.27,381.58,379.41,378.82,377.57,376.23,376.1,376.01,376.8,377.34,378.45,379.68,381.18,381.28,381.48,381.71,382.11,384.23,385.52,385.14,385.01,384.87,384.47,383.84,382.99,382.13,381.69,381.65,381.73,382.56,382.47,382.07,382.7,382.89,382.74,382.71,383.24,382.14,380.22,380.95,381.79,381.87,382.18,382.95,384.56,384.37,384.03,384.38,384.46,384.46,385.23,386.24,387.25,386.59,384.68,384.31,383.86,382.78,383.08,382.44,381.18,379.84,379.55,379.23,380.18,380.7,381.38,381.8,381.36,381.27,381.29,381.02,380.69,379.75,379.16,377.47,377.39,377.16,377.17,377.14,377.45,379.55,380.16,380.16,380.27,379.89,379.02,378.44,378.01,377.47,377.4,377.32,377.72,377.38,375.31,373.6,372.69,372.56,372.39,372.08,371.11,369.19,369.77,370.85,370.86,371.01,371.85,372.44,372.02,372.08,372.31,372.13,372.09,372.32,372.12,371.54,370.11,370.1,370.05,369.92,370.38,370.93,372.7,373.74,373.82,373.83,373.69,373.8],"USD":[279.13,279.34,279.43,279.35,279.26,279.19,279.34,279.37,279.52,279.52,279.47,279.53,279.59,279.67,279.45,279.48,279.55,279.51,279.5,279.53,279.55,279.54,279.5,279.33,278.86,279.21,278.96,279.56,279.83,279.48,279.58,279.46,279.33,279.82,279.64,279.48,279.55,279.44,279.5,279.53,279.53,279.65,279.66,279.64,279.61,279.61,279.69,279.64,279.64,279.78,279.95,279.94,279.93,279.89,279.98,280.16,280.16,280.17,280.31,280.3,280.23,280.27,280.2,280.01,280.09,280.0,280.01,280.11,280.17,280.24,280.34,280.45,280.44,280.31,280.49,280.53,280.52,280.64,280.58,280.71,280.78,280.75,280.77,280.99,280.87,280.85,280.72,280.79,280.77,280.74,280.78,280.73,280.43,280.91,280.91,280.93,281.07,281.21,281.15,281.35,280.77,280.65,280.74,280.96,281.05,281.13,281.03,281.11,281.23,281.33,281.7,281.55,281.6,281.62,281.93,281.86,281.9,281.78,281.67,281.65,281.68,281.81,281.84,281.83,281.89,282.04,281.86,282.18,282.33,282.42,282.32,282.34,282.26,282.38,282.36,282.38,282.35,282.3,282.51,282.77,282.8,282.58,282.65,282.61,282.64,282.72,282.77,283.28,283.26,282.81,282.62,282.57,282.35,282.68,283.03,282.73,282.74,282.74,282.75,282.7,282.69,282.92,282.95,283.21,283.34,283.41,283.65,284.02,284.07,284.24,284.28,284.28,284.37,284.38,284.59,284.69,284.47,284.2,284.16,284.25,284.53,284.5,284.63,284.85,284.62,284.52,284.44,284.61,284.74,285.03,285.18,285.37,285.43,285.34,285.55,285.43,285.63,285.89,285.8,285.75,285.68,285.72,285.71,285.77,285.45,285.08,284.47,284.31,284.0,283.75,283.67,284.29,284.43,284.41,284.33,283.94,283.98,284.24,283.96,283.94,283.92,283.98,283.93,284.04,284.06,284.09,283.99,283.9,283.81,283.82,283.89,283.73,283.77,283.87,283.86,283.85,283.69,283.7,283.77,283.68,283.73,283.67,283.67,283.58,283.72,283.7,283.65,283.66,283.63,283.73,283.53,283.72,283.81,283.82,283.82,283.83,283.76,283.73,283.55,283.71,283.68,283.77,283.77,283.68,283.68,283.55,283.42,283.52,283.62,283.53,283.35,283.26,283.3,283.23,283.23,283.19,283.12,283.12,283.14,283.07,282.97,283.09,283.15,283.25,283.16,282.99,283.16,283.02,283.03,282.98,282.99,283.04,283.01,282.87,283.14,283.11,283.16,283.17,283.14,283.24,283.06,282.99,282.92,283.0,282.99,282.92,282.9,282.95,282.8,282.78,282.65,282.58,282.56,282.58,282.78,282.81,282.75,282.75,282.63,282.55,282.6,282.68,282.68,282.71,282.78,282.73,282.58,282.62,282.64,282.69,282.47,282.51,282.52,282.4,282.32]},"monthly":[{"m":"2025-01","EUR":[289.36,null],"GBP":[345.29,null],"USD":[279.42,null]},{"m":"2025-02","EUR":[291.41,0.71],"GBP":[350.58,1.53],"USD":[279.74,0.11]},{"m":"2025-03","EUR":[302.32,3.74],"GBP":[361.64,3.15],"USD":[280.47,0.26]},{"m":"2025-04","EUR":[315.63,4.4],"GBP":[369.67,2.22],"USD":[281.22,0.27]},{"m":"2025-05","EUR":[318.72,0.98],"GBP":[377.49,2.12],"USD":[282.41,0.42]},{"m":"2025-06","EUR":[326.44,2.42],"GBP":[384.44,1.84],"USD":[283.57,0.41]},{"m":"2025-07","EUR":[333.25,2.09],"GBP":[385.38,0.24],"USD":[285.01,0.51]},{"m":"2025-08","EUR":[330.11,-0.94],"GBP":[381.61,-0.98],"USD":[283.92,-0.38]},{"m":"2025-09","EUR":[332.6,0.75],"GBP":[382.96,0.35],"USD":[283.64,-0.1]},{"m":"2025-10","EUR":[329.69,-0.87],"GBP":[378.58,-1.14],"USD":[283.09,-0.19]},{"m":"2025-11","EUR":[326.91,-0.84],"GBP":[371.67,-1.83],"USD":[282.69,-0.14]}]};</script>
+<script>
+(function(){
+const CUR=['EUR','GBP','USD'];
+const NAMES={EUR:'Euro',GBP:'British pound',USD:'US dollar'};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const D=DATA.daily, N=D.EUR.length;
+const $=s=>document.querySelector(s);
+const [sy,sm,sd]=DATA.start.split('-').map(Number);
+const dateAt=i=>new Date(Date.UTC(sy,sm-1,sd+i));
+const fmtD=(d,o)=>d.toLocaleDateString('en-GB',Object.assign({timeZone:'UTC'},o));
+const dShort=i=>fmtD(dateAt(i),{day:'numeric',month:'short'});
+const dLong=i=>fmtD(dateAt(i),{day:'numeric',month:'short',year:'numeric'});
+const dFull=i=>fmtD(dateAt(i),{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const monthKey=i=>dateAt(i).toISOString().slice(0,7);
+const rs=v=>'Rs\u00a0'+v.toFixed(2);
+const sign=v=>v>0?'+':v<0?'\u2212':'';
+const pct1=v=>sign(v)+Math.abs(v).toFixed(1)+'%';
+const pct2=v=>sign(v)+Math.abs(v).toFixed(2)+'%';
+const arrow=v=>v>0?'\u25B2':v<0?'\u25BC':'\u25AC';
+
+const RANGES=[
+  {id:'all',label:'Full period',from:0,to:N-1},
+  {id:'h1',label:'Jan\u2013Jun',from:0,to:180},
+  {id:'h2',label:'Jul\u2013Dec',from:181,to:N-1},
+  {id:'q',label:'Last 90 days',from:N-90,to:N-1},
+  {id:'m',label:'Last 30 days',from:N-30,to:N-1}
+];
+const MODES=[{id:'rate',label:'Rate'},{id:'index',label:'Indexed to start'}];
+let sel=new Set(CUR), rangeId='all', mode='rate';
+const R=()=>RANGES.find(r=>r.id===rangeId);
+const picked=()=>CUR.filter(c=>sel.has(c));
+
+function niceTicks(lo,hi,n){
+  const span=(hi-lo)||1, raw=span/n, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  const step=(f<1.5?1:f<3?2:f<7?5:10)*p;
+  const a=Math.floor(lo/step+1e-9)*step, b=Math.ceil(hi/step-1e-9)*step, t=[];
+  for(let v=a;v<=b+step/2;v+=step)t.push(+v.toFixed(10));
+  t.step=step; return t;
+}
+const decs=step=>step>=1?0:step>=.1?1:2;
+
+function showTip(host,html,x,y){
+  const t=host.querySelector('.tip'); t.innerHTML=html; t.hidden=false;
+  const hw=host.clientWidth, tw=t.offsetWidth, th=t.offsetHeight;
+  let left=x+14; if(left+tw>hw) left=x-14-tw; if(left<0) left=0;
+  const top=Math.max(0,Math.min(y-th/2,host.clientHeight-th));
+  t.style.left=left+'px'; t.style.top=top+'px';
+}
+const hideTip=host=>{host.querySelector('.tip').hidden=true;};
+
+/* ---------- controls ---------- */
+function buildControls(){
+  $('#chips').innerHTML=CUR.map(c=>`<button class="chip" style="--c:var(--c-${c})" data-c="${c}" aria-pressed="true"><span class="dot"></span>${c}</button>`).join('');
+  $('#ranges').innerHTML=RANGES.map(r=>`<button data-r="${r.id}" aria-pressed="${r.id===rangeId}">${r.label}</button>`).join('');
+  $('#modes').innerHTML=MODES.map(m=>`<button data-m="${m.id}" aria-pressed="${m.id===mode}">${m.label}</button>`).join('');
+  $('#chips').addEventListener('click',e=>{
+    const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
+    if(sel.has(c)){ if(sel.size===1) return; sel.delete(c);} else sel.add(c);
+    render();
+  });
+  $('#ranges').addEventListener('click',e=>{const b=e.target.closest('[data-r]'); if(!b) return; rangeId=b.dataset.r; render();});
+  $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]'); if(!b) return; mode=b.dataset.m; render();});
+}
+function syncControls(){
+  document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',sel.has(b.dataset.c)));
+  document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===rangeId));
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+}
+
+/* ---------- insight + KPIs ---------- */
+function stats(c){
+  const r=R(); let hi=-Infinity,lo=Infinity;
+  for(let i=r.from;i<=r.to;i++){const v=D[c][i]; if(v>hi)hi=v; if(v<lo)lo=v;}
+  const a=D[c][r.from], b=D[c][r.to];
+  return {c,a,b,hi,lo,abs:b-a,pct:(b/a-1)*100};
+}
+function drawInsight(){
+  const r=R(), items=picked().map(stats).sort((x,y)=>Math.abs(y.pct)-Math.abs(x.pct));
+  const span=`${dLong(r.from)} to ${dLong(r.to)}`;
+  const up=items.filter(x=>x.pct>0), down=items.filter(x=>x.pct<0);
+  const parts=items.map(x=>`${x.c} ${pct1(x.pct)}`).join(', ');
+  let lead;
+  if(items.length===1) lead=`The rupee ${up.length?'weakened':'strengthened'} ${Math.abs(items[0].pct).toFixed(1)}% against ${items[0].c}`;
+  else if(!down.length) lead=`The rupee weakened against every selected currency, most against ${items[0].c}`;
+  else if(!up.length) lead=`The rupee strengthened against every selected currency, most against ${items[0].c}`;
+  else lead=`The rupee weakened against ${up.map(x=>x.c).join(' and ')} and strengthened against ${down.map(x=>x.c).join(' and ')}`;
+  $('#insight').innerHTML=`<b>${span}:</b> ${lead}. Change in the rate: ${parts}.`;
+}
+function drawKpis(){
+  const r=R();
+  $('#kpis').innerHTML=picked().map(c=>{
+    const s=stats(c), W=240, H=38;
+    const xs=i=>(i-r.from)/(r.to-r.from)*(W-8)+4;
+    const lo=s.lo, hi=s.hi, ys=v=>H-4-((v-lo)/((hi-lo)||1))*(H-8);
+    let d=''; for(let i=r.from;i<=r.to;i++) d+=(i===r.from?'M':'L')+xs(i).toFixed(1)+','+ys(D[c][i]).toFixed(1);
+    const word=s.pct>0?'rupee weaker':s.pct<0?'rupee stronger':'no change';
+    return `<article class="panel kpi" style="--c:var(--c-${c})">
+      <div class="kpi-top"><span class="sw"></span><span class="code">${c}</span><span class="name">${NAMES[c]}</span></div>
+      <div class="kpi-val">${rs(s.b)}</div>
+      <div class="kpi-sub">on ${dLong(r.to)}</div>
+      <div class="kpi-delta">${arrow(s.pct)} ${pct1(s.pct)} <span>(${sign(s.abs)}Rs\u00a0${Math.abs(s.abs).toFixed(2)}), ${word}</span></div>
+      <div class="kpi-stats"><span>High <b>${s.hi.toFixed(2)}</b></span><span>Low <b>${s.lo.toFixed(2)}</b></span></div>
+      <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${c} trend over the period">
+        <path d="${d}" fill="none" stroke="var(--c-${c})" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+    </article>`;
+  }).join('');
+}
+
+/* ---------- line chart ---------- */
+function drawLine(){
+  const host=$('#line'), plot=host.querySelector('.plot');
+  const w=Math.max(280,host.clientWidth||600), narrow=w<560, h=narrow?270:330;
+  const m={l:narrow?38:46,r:narrow?12:74,t:10,b:26};
+  const r=R(), cs=picked();
+  const val=(c,i)=>mode==='rate'?D[c][i]:D[c][i]/D[c][r.from]*100;
+  let lo=Infinity,hi=-Infinity;
+  for(const c of cs)for(let i=r.from;i<=r.to;i++){const v=val(c,i); if(v<lo)lo=v; if(v>hi)hi=v;}
+  const pad=(hi-lo)*.06||.5, ticks=niceTicks(lo-pad,hi+pad,5), y0=ticks[0], y1=ticks[ticks.length-1], dc=decs(ticks.step);
+  const X=i=>m.l+(i-r.from)/(r.to-r.from)*(w-m.l-m.r);
+  const Y=v=>h-m.b-(v-y0)/(y1-y0)*(h-m.t-m.b);
+
+  $('#lineTitle').textContent=mode==='rate'?'Daily exchange rate':'Change since the start of the period';
+  $('#lineSub').textContent=mode==='rate'?'Rupees per 1 unit of foreign currency':'Index, first day of the period = 100';
+
+  let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Line chart of the daily rupee rate for ${cs.join(', ')}, ${dLong(r.from)} to ${dLong(r.to)}">`;
+  for(const t of ticks) s+=`<line class="grid" x1="${m.l}" x2="${w-m.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text x="${m.l-8}" y="${(Y(t)+4).toFixed(1)}" text-anchor="end">${t.toFixed(dc)}</text>`;
+  s+=`<line class="axis" x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}"/>`;
+  /* x ticks */
+  const span=r.to-r.from; let cand=[];
+  if(span>100){for(let i=r.from;i<=r.to;i++){const d=dateAt(i); if(d.getUTCDate()===1) cand.push([i,MON[d.getUTCMonth()]]);}}
+  else{const st=span>45?14:span>20?7:5; for(let i=r.to;i>=r.from;i-=st) cand.push([i,dShort(i)]); cand.reverse();}
+  let lastX=-1e9;
+  for(const [i,lab] of cand){const x=X(i); if(x-lastX<54||x<m.l-2||x>w-m.r+2) continue; lastX=x; s+=`<text x="${x.toFixed(1)}" y="${h-8}" text-anchor="middle">${lab}</text>`;}
+  /* lines */
+  for(const c of cs){
+    let d=''; for(let i=r.from;i<=r.to;i++) d+=(i===r.from?'M':'L')+X(i).toFixed(1)+','+Y(val(c,i)).toFixed(1);
+    s+=`<path class="ln ln-${c}" style="stroke:var(--c-${c})" d="${d}"/>`;
+    s+=`<circle cx="${X(r.to).toFixed(1)}" cy="${Y(val(c,r.to)).toFixed(1)}" r="4" style="fill:var(--c-${c});stroke:var(--surface);stroke-width:2"/>`;
+  }
+  /* direct labels at line ends */
+  if(!narrow){
+    const L=cs.map(c=>({c,y:Y(val(c,r.to))})).sort((a,b)=>a.y-b.y);
+    for(let k=1;k<L.length;k++) if(L[k].y-L[k-1].y<15) L[k].y=L[k-1].y+15;
+    for(const o of L){const v=val(o.c,r.to); s+=`<text class="lab" x="${w-m.r+10}" y="${(o.y+4).toFixed(1)}">${o.c} ${mode==='rate'?v.toFixed(1):v.toFixed(1)}</text>`;}
+  }
+  /* hover layer */
+  s+=`<g id="xh" hidden><line class="axis" id="xhl" y1="${m.t}" y2="${h-m.b}"/>`+cs.map(c=>`<circle id="xh-${c}" r="4.5" style="fill:var(--c-${c});stroke:var(--surface);stroke-width:2"/>`).join('')+`</g>`;
+  s+=`<rect id="ov" x="${m.l}" y="${m.t}" width="${w-m.l-m.r}" height="${h-m.t-m.b}" fill="transparent" style="touch-action:pan-y"/></svg>`;
+  plot.innerHTML=s;
+
+  const ov=plot.querySelector('#ov'), xh=plot.querySelector('#xh');
+  function move(e){
+    const bb=plot.getBoundingClientRect(), px=(e.clientX-bb.left)*(w/bb.width);
+    let i=Math.round(r.from+(px-m.l)/(w-m.l-m.r)*(r.to-r.from)); i=Math.max(r.from,Math.min(r.to,i));
+    const x=X(i); xh.hidden=false; const l=xh.querySelector('#xhl'); l.setAttribute('x1',x); l.setAttribute('x2',x);
+    let rows='';
+    for(const c of cs){
+      const v=val(c,i), cEl=xh.querySelector('#xh-'+c); cEl.setAttribute('cx',x); cEl.setAttribute('cy',Y(v));
+      const shown=mode==='rate'?rs(v):`${v.toFixed(1)} <span style="color:var(--ink2)">(${pct1(v-100)})</span>`;
+      rows+=`<div class="r" style="--c:var(--c-${c})"><span><i></i>${c}</span><b>${shown}</b></div>`;
+    }
+    showTip(host,`<div class="t">${dFull(i)}</div>${rows}`,x*(bb.width/w),Y(val(cs[0],i))*(bb.width/w));
+  }
+  ov.addEventListener('pointermove',move);
+  ov.addEventListener('pointerdown',move);
+  ov.addEventListener('pointerleave',()=>{xh.hidden=true; hideTip(host);});
+}
+
+/* ---------- monthly bars ---------- */
+function barPath(x,w,y0,y,rad){
+  const up=y<y0, hgt=Math.abs(y-y0);
+  if(hgt<.6) return `M${x},${y0}h${w}v${up?-.6:.6}h${-w}z`;
+  const q=Math.min(rad,hgt,w/2);
+  return up?`M${x},${y0}V${y+q}Q${x},${y} ${x+q},${y}H${x+w-q}Q${x+w},${y} ${x+w},${y+q}V${y0}Z`
+           :`M${x},${y0}V${y-q}Q${x},${y} ${x+q},${y}H${x+w-q}Q${x+w},${y} ${x+w},${y-q}V${y0}Z`;
+}
+function monthsInRange(){
+  const r=R(), a=monthKey(r.from), b=monthKey(r.to);
+  return DATA.monthly.filter(o=>o.m>=a&&o.m<=b);
+}
+function drawBars(){
+  const host=$('#bars'), plot=host.querySelector('.plot');
+  const cs=picked(), ms=monthsInRange().filter(o=>cs.some(c=>o[c][1]!=null));
+  if(!ms.length){plot.innerHTML='<div class="empty">No monthly changes in this period. Choose a longer period.</div>'; return;}
+  const w=Math.max(280,host.clientWidth||460), narrow=w<420, h=narrow?250:290;
+  const m={l:narrow?40:46,r:8,t:10,b:26};
+  let lo=0,hi=0; for(const o of ms)for(const c of cs){const v=o[c][1]; if(v==null) continue; lo=Math.min(lo,v); hi=Math.max(hi,v);}
+  const ticks=niceTicks(lo,hi,4), y0=ticks[0], y1=ticks[ticks.length-1], dc=decs(ticks.step);
+  const Y=v=>h-m.b-(v-y0)/(y1-y0)*(h-m.t-m.b), zero=Y(0);
+  const gw=(w-m.l-m.r)/ms.length, bw=Math.max(4,Math.min(22,(gw*.72-(cs.length-1)*3)/cs.length));
+  let s=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Grouped bars of monthly percent change for ${cs.join(', ')}">`;
+  for(const t of ticks) s+=`<line class="grid" x1="${m.l}" x2="${w-m.r}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text x="${m.l-8}" y="${(Y(t)+4).toFixed(1)}" text-anchor="end">${sign(t)}${Math.abs(t).toFixed(dc)}%</text>`;
+  ms.forEach((o,k)=>{
+    const gx=m.l+k*gw, mi=+o.m.slice(5,7)-1;
+    s+=`<rect class="hit" data-k="${k}" x="${gx.toFixed(1)}" y="${m.t}" width="${gw.toFixed(1)}" height="${h-m.t-m.b}"/>`;
+    const tot=cs.length*bw+(cs.length-1)*3; let bx=gx+(gw-tot)/2;
+    for(const c of cs){const v=o[c][1]; if(v!=null) s+=`<path d="${barPath(+bx.toFixed(1),bw,+zero.toFixed(1),+Y(v).toFixed(1),4)}" style="fill:var(--c-${c});pointer-events:none"/>`; bx+=bw+3;}
+    s+=`<text x="${(gx+gw/2).toFixed(1)}" y="${h-8}" text-anchor="middle">${MON[mi]}</text>`;
+  });
+  s+=`<line class="axis" x1="${m.l}" x2="${w-m.r}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}" style="pointer-events:none"/></svg>`;
+  plot.innerHTML=s;
+  plot.querySelectorAll('.hit').forEach(el=>{
+    const f=e=>{
+      const o=ms[+el.dataset.k], bb=host.getBoundingClientRect();
+      const mi=+o.m.slice(5,7)-1;
+      const rows=cs.map(c=>`<div class="r" style="--c:var(--c-${c})"><span><i></i>${c}</span><b>${o[c][1]==null?'n/a':pct2(o[c][1])}</b></div>`).join('');
+      showTip(host,`<div class="t">${MON[mi]} 2025</div>${rows}`,e.clientX-bb.left,e.clientY-bb.top);
+    };
+    el.addEventListener('pointermove',f); el.addEventListener('pointerdown',f);
+    el.addEventListener('pointerleave',()=>hideTip(host));
+  });
+}
+
+/* ---------- monthly table ---------- */
+function drawTable(){
+  const cs=picked(), ms=monthsInRange();
+  if(!ms.length){$('#tbl').innerHTML='<div class="empty">No monthly rates in this period. Choose a longer period.</div>'; return;}
+  let t='<table><thead><tr><th>Month</th>'+cs.map(c=>`<th style="--c:var(--c-${c})"><span class="sw"></span>${c}</th>`).join('')+'</tr></thead><tbody>';
+  for(const o of ms){
+    t+=`<tr><td>${MON[+o.m.slice(5,7)-1]} 2025</td>`+cs.map(c=>{
+      const [rate,p]=o[c]; return `<td>${rate.toFixed(2)}<span class="pc">${p==null?'\u2013':arrow(p)+' '+pct2(p)}</span></td>`;
+    }).join('')+'</tr>';
+  }
+  $('#tbl').innerHTML=t+'</tbody></table>';
+}
+
+function render(){syncControls(); drawInsight(); drawKpis(); drawLine(); drawBars(); drawTable();}
+buildControls(); render();
+let rt; new ResizeObserver(()=>{clearTimeout(rt); rt=setTimeout(()=>{drawLine(); drawBars();},80);}).observe($('.wrap'));
+})();
+</script>
